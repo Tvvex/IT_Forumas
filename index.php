@@ -6,13 +6,13 @@
 <title>Programavimo forumas</title>
 <style>
 :root {
-  --bg: #ffffff;
-  --card: #ffffff;
-  --ink: #000000;
-  --mut: #555555;
-  --line: #000000;
-  --ac: #000000;
-  --acs: #eeeeee;
+  --bg: #262a2f;
+  --card: #363b42;
+  --ink: #f0f2f4;
+  --mut: #c0c5cb;
+  --line: #555d66;
+  --ac: #747e89;
+  --acs: #454c54;
   --on: #ffffff;
 }
 * { box-sizing: border-box; }
@@ -31,8 +31,8 @@ h1, h2, h3, .logo {
   margin: 0;
   font-weight: bold;
 }
-a { color: #000; text-decoration: underline; }
-a:hover { color: #444; }
+a { color: #c9d2dc; text-decoration: underline; }
+a:hover { color: #ffffff; }
 button, input, textarea, select {
   font: inherit;
   color: inherit;
@@ -79,31 +79,31 @@ main {
 .sp { justify-content: space-between; }
 .mut { color: var(--mut); font-size: 14px; }
 .b {
-  background: #000;
-  color: #fff;
-  border: 1px solid #000;
+  background: var(--ac);
+  color: var(--on);
+  border: 1px solid var(--ac);
   border-radius: 0;
   padding: 8px 14px;
   cursor: pointer;
   font-weight: normal;
 }
-.b:hover { background: #333; }
+.b:hover { background: #626c77; }
 .b.o {
-  background: #fff;
-  color: #000;
-  border: 1px solid #000;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
 }
-.b.o:hover { background: #eee; }
+.b.o:hover { background: var(--acs); }
 .b.d {
-  background: #fff;
-  color: #000;
-  border: 1px solid #000;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
   text-decoration: underline;
 }
 .b.s { padding: 4px 10px; font-size: 14px; }
 .b:disabled { opacity: .45; cursor: default; }
 button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible {
-  outline: 2px solid #000;
+  outline: 2px solid var(--ac);
   outline-offset: 1px;
 }
 input, textarea, select {
@@ -120,16 +120,16 @@ textarea { min-height: 110px; resize: vertical; }
   font-size: 12px;
   padding: 1px 6px;
   border-radius: 0;
-  border: 1px solid #000;
+  border: 1px solid var(--line);
   font-weight: normal;
 }
-.moderatorius { color: #000; font-style: italic; }
-.administratorius { color: #000; font-weight: bold; }
+.moderatorius { color: var(--ink); font-style: italic; }
+.administratorius { color: var(--ink); font-weight: bold; }
 .vartotojas { color: var(--mut); }
 .lock { color: var(--mut); }
-.err { color: #000; font-weight: bold; border-left: 3px solid #000; padding-left: 8px; }
-.ok { color: #000; font-weight: bold; }
-.warn { border-left: 4px solid #000; }
+.err { color: var(--ink); font-weight: bold; border-left: 3px solid var(--ac); padding-left: 8px; }
+.ok { color: var(--ink); font-weight: bold; }
+.warn { border-left: 4px solid var(--ac); }
 .t {
   display: block;
   width: 100%;
@@ -141,25 +141,25 @@ textarea { min-height: 110px; resize: vertical; }
   padding: 14px 16px;
   margin-bottom: 8px;
 }
-.t:hover { background: #f5f5f5; }
+.t:hover { background: var(--acs); }
 .t h3 { font-size: 18px; text-decoration: underline; }
 .rate button {
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--card);
   border-radius: 0;
   cursor: pointer;
   padding: 2px 8px;
 }
 .rate button.on {
-  background: #000;
-  color: #fff;
-  border-color: #000;
+  background: var(--ac);
+  color: var(--on);
+  border-color: var(--ac);
 }
 .rate button:disabled { opacity: .4; cursor: default; }
 .img-preview {
   max-width: 100%;
   max-height: 360px;
-  border: 1px solid #000;
+  border: 1px solid var(--line);
   display: block;
   margin: 8px 0;
 }
@@ -190,7 +190,7 @@ summary {
   cursor: pointer;
   border-radius: 0;
 }
-.pop button:hover { background: #eee; text-decoration: underline; }
+.pop button:hover { background: var(--acs); text-decoration: underline; }
 .back {
   position: fixed;
   inset: 0;
@@ -209,24 +209,24 @@ summary {
   border-bottom: 2px solid transparent;
   border-radius: 0;
 }
-.tabs .on { border: 1px solid #000; font-weight: bold; background: #eee; }
+.tabs .on { border: 1px solid var(--line); font-weight: bold; background: var(--acs); }
 .chip {
   display: inline-flex;
   gap: 6px;
   align-items: center;
-  background: #fff;
-  border: 1px solid #000;
+  background: var(--card);
+  border: 1px solid var(--line);
   border-radius: 0;
   padding: 2px 6px;
   margin: 2px;
   font-size: 14px;
 }
-.chip button { border: 0; background: none; cursor: pointer; color: #000; font-weight: bold; }
+.chip button { border: 0; background: none; cursor: pointer; color: var(--ink); font-weight: bold; }
 footer.proj-info {
   max-width: 860px;
   margin: 32px auto 0;
   padding: 12px 16px;
-  border-top: 1px solid #000;
+  border-top: 1px solid var(--line);
   font-size: 13px;
   color: var(--mut);
 }
@@ -284,7 +284,13 @@ const api = {
     for (const file of files) fd.append('files[]', file);
     return req('createTopic', {formData: fd, notify: true});
   },
-  addComment: (topic, body) => req('addComment', {body: {topic, body}, notify: true}),
+  addComment: (topic, body, files) => {
+    const fd = new FormData();
+    fd.append('topic', topic);
+    fd.append('body', body);
+    for (const file of files) fd.append('files[]', file);
+    return req('addComment', {formData: fd, notify: true});
+  },
   edit: (kind, id, body) => req('edit', {body: {kind, id, body}, notify: true}),
   remove: (kind, id) => req('remove', {body: {kind, id}, notify: true}),
   rate: (kind, id, v) => req('rate', {body: {kind, id, v}, notify: true}),
@@ -329,6 +335,20 @@ function useForm(init) {
 
 const Badge = ({r}) => r === 'vartotojas' ? null : <span className={'tag ' + r}>[{ROLE[r]}]</span>;
 const Empty = ({children}) => <div className="card mut">{children}</div>;
+function Attachments({items}) {
+  if (!items || !items.length) return null;
+  return (
+    <div>
+      <b>Prisegti failai</b>
+      {items.map(a => (
+        <div key={a.id} style={{marginTop: 8}}>
+          {a.img && <img className="img-preview" src={a.url + '&inline=1'} alt={a.name} />}
+          <a href={a.url}>[Atsisiųsti: {a.name}]</a> <span className="mut">({a.size})</span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function Header() {
   const {me, go} = useC();
@@ -429,6 +449,7 @@ function Msg({kind, it, onGone}) {
       ) : (
         <p style={{whiteSpace: 'pre-wrap'}}>{it.body}</p>
       )}
+      <Attachments items={it.atts} />
       {err && <p className="err">{err}</p>}
       <div className="row">
         {it.canEdit && !ed && <button className="b o s" onClick={() => setEd(true)}>Redaguoti žinutę</button>}
@@ -447,13 +468,20 @@ function Topic({id}) {
   const {go} = useC();
   const d = useData(() => api.topic(id), [id]);
   const [c, setC] = useState('');
+  const [files, setFiles] = useState([]);
+  const [fileInputKey, setFileInputKey] = useState(0);
   const [err, setErr] = useState('');
   if (!d) return null;
   if (d.denied) return <Empty>Ši tema skirta registruotiems vartotojams. <a href="#" onClick={e => { e.preventDefault(); go('login'); }}>Prisijunkite</a>, kad ją matytumėte.</Empty>;
   const {t, cat, comments} = d;
   const post = e => {
     e.preventDefault();
-    api.addComment(id, c).then(r => r.error ? setErr(r.error) : (setC(''), setErr('')));
+    api.addComment(id, c, files).then(r => r.error ? setErr(r.error) : (
+      setC(''),
+      setFiles([]),
+      setFileInputKey(key => key + 1),
+      setErr('')
+    ));
   };
   return (
     <>
@@ -464,13 +492,7 @@ function Topic({id}) {
         <Empty>Prisegtus failus mato tik prisijungę vartotojai.</Empty>
       ) : t.atts.length > 0 && (
         <div className="card">
-          <b>Prisegti failai</b>
-          {t.atts.map(a => (
-            <div key={a.id} style={{marginTop: 8}}>
-              {a.img && <img className="img-preview" src={a.url + '&inline=1'} alt={a.name} />}
-              <a href={a.url}>[Atsisiųsti: {a.name}]</a> <span className="mut">({a.size})</span>
-            </div>
-          ))}
+          <Attachments items={t.atts} />
         </div>
       )}
       <h2 style={{margin: '20px 0 10px'}}>Komentarai</h2>
@@ -482,6 +504,11 @@ function Topic({id}) {
           {comments.map(x => <Msg key={x.id} kind="c" it={x} onGone={() => {}} />)}
           <form className="card" onSubmit={post}>
             <label>Jūsų komentaras<textarea value={c} onChange={e => setC(e.target.value)} /></label>
+            <label>
+              Prisegti failus (JPG, PNG, GIF, PDF arba TXT; iki 5 MB kiekvienas)
+              <input key={fileInputKey} type="file" multiple accept=".jpg,.jpeg,.png,.gif,.pdf,.txt"
+                onChange={e => setFiles([...e.target.files])} />
+            </label>
             {err && <p className="err">{err}</p>}
             <button className="b">Rašyti komentarą</button>
           </form>
