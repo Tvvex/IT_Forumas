@@ -30,86 +30,6 @@ function requireAdmin(?array $me) {
     }
 }
 
-function saveAttachments(PDO $pdo, array $files, ?int $topicId, ?int $commentId): array {
-    if (($topicId === null) === ($commentId === null)) {
-        throw new Exception('Failas turi būti susietas su tema arba komentaru.');
-    }
-    if (!isset($files['name'], $files['error'], $files['tmp_name'], $files['size']) ||
-        !is_array($files['name'])) {
-        throw new Exception('Netinkami įkelti failai.');
-    }
-
-    $privateDir = dirname(__DIR__) . '/IT_Forumas_private_uploads';
-    if (!is_dir($privateDir) && !mkdir($privateDir, 0750, true)) {
-        throw new Exception('Nepavyko sukurti saugaus failų katalogo.');
-    }
-
-    $allowedTypes = [
-        'jpg' => ['image/jpeg'],
-        'jpeg' => ['image/jpeg'],
-        'png' => ['image/png'],
-        'gif' => ['image/gif'],
-        'pdf' => ['application/pdf'],
-        'txt' => ['text/plain']
-    ];
-    $insert = $pdo->prepare(
-        "INSERT INTO failai (tema_id, komentaras_id, pavadinimas, tipas, failo_kelias) VALUES (?, ?, ?, ?, ?)"
-    );
-    $storedPaths = [];
-
-    try {
-        foreach ($files['name'] as $i => $name) {
-            $error = (int)($files['error'][$i] ?? UPLOAD_ERR_NO_FILE);
-            if ($error === UPLOAD_ERR_NO_FILE) continue;
-            if ($error !== UPLOAD_ERR_OK) {
-                throw new Exception('Nepavyko įkelti failo.');
-            }
-
-            $originalName = basename($name);
-            $tmpName = $files['tmp_name'][$i] ?? '';
-            $size = (int)($files['size'][$i] ?? 0);
-            $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
-            if ($size > 5 * 1024 * 1024 || !isset($allowedTypes[$extension]) ||
-                !is_uploaded_file($tmpName)) {
-                throw new Exception('Leidžiami tik JPG, PNG, GIF, PDF ir TXT failai iki 5 MB.');
-            }
-
-            $detectedMime = (new finfo(FILEINFO_MIME_TYPE))->file($tmpName);
-            if (!in_array($detectedMime, $allowedTypes[$extension], true)) {
-                throw new Exception('Leidžiami tik JPG, PNG, GIF, PDF ir TXT failai iki 5 MB.');
-            }
-
-            $safeName = bin2hex(random_bytes(16)) . '.' . $extension;
-            $fullPath = $privateDir . '/' . $safeName;
-            $relativePath = '../IT_Forumas_private_uploads/' . $safeName;
-            if (!move_uploaded_file($tmpName, $fullPath)) {
-                throw new Exception('Nepavyko išsaugoti įkelto failo.');
-            }
-            $storedPaths[] = $fullPath;
-            $insert->execute([$topicId, $commentId, $originalName, $detectedMime, $relativePath]);
-        }
-    } catch (Throwable $e) {
-        foreach ($storedPaths as $path) {
-            if (is_file($path)) unlink($path);
-        }
-        throw $e;
-    }
-
-    return $storedPaths;
-}
-
-function formatAttachment(array $file): array {
-    $fullPath = __DIR__ . '/' . $file['failo_kelias'];
-    $size = is_file($fullPath) ? round(filesize($fullPath) / 1024, 1) . ' KB' : '—';
-    return [
-        'id' => (int)$file['id'],
-        'name' => $file['name'],
-        'size' => $size,
-        'img' => str_starts_with($file['tipas'], 'image/'),
-        'url' => 'download.php?id=' . (int)$file['id']
-    ];
-}
-
 switch ($action) {
     /* ---------- AUTENTIFIKACIJA ---------- */
     case 'me':
@@ -271,7 +191,16 @@ switch ($action) {
             $fStmt->execute([$id]);
             $atts = [];
             foreach ($fStmt->fetchAll() as $f) {
-                $atts[] = formatAttachment($f);
+                $fullPath = __DIR__ . '/' . $f['failo_kelias'];
+                $sizeStr = file_exists($fullPath) ? round(filesize($fullPath) / 1024, 1) . ' KB' : '—';
+                $isImg = str_starts_with($f['tipas'], 'image/');
+                $atts[] = [
+                    'id' => (int)$f['id'],
+                    'name' => $f['name'],
+                    'size' => $sizeStr,
+                    'img' => $isImg,
+                    'url' => 'download.php?id=' . (int)$f['id']
+                ];
             }
 
             $cmStmt = $pdo->prepare("
@@ -286,7 +215,6 @@ switch ($action) {
             ");
             $cmStmt->execute([$me['id'], $id]);
             $comments = [];
-            $commentIds = [];
             foreach ($cmStmt->fetchAll() as $c) {
                 $c['id'] = (int)$c['id'];
                 $c['author'] = (int)$c['author'];
@@ -295,30 +223,7 @@ switch ($action) {
                 $c['canEdit'] = $me['id'] === $c['author'];
                 $c['canDelete'] = $me['id'] === $c['author'] || isStaff($me, $catId);
                 $c['canWarn'] = isStaff($me, $catId) && $me['id'] !== $c['author'] && $c['authorRole'] === 'vartotojas';
-                $commentIds[] = $c['id'];
                 $comments[] = $c;
-            }
-            if ($commentIds) {
-                $placeholders = implode(',', array_fill(0, count($commentIds), '?'));
-                $fileStmt = $pdo->prepare(
-                    "SELECT id, komentaras_id, pavadinimas AS name, tipas, failo_kelias
-                     FROM failai WHERE komentaras_id IN ($placeholders)"
-                );
-                $fileStmt->execute($commentIds);
-                $filesByComment = [];
-                foreach ($fileStmt->fetchAll() as $file) {
-                    $commentId = (int)$file['komentaras_id'];
-                    $filesByComment[$commentId][] = formatAttachment($file);
-                }
-                foreach ($comments as &$comment) {
-                    $comment['atts'] = $filesByComment[$comment['id']] ?? [];
-                }
-                unset($comment);
-            } else {
-                foreach ($comments as &$comment) {
-                    $comment['atts'] = [];
-                }
-                unset($comment);
             }
         }
         $t['atts'] = $atts;
@@ -343,22 +248,49 @@ switch ($action) {
         }
 
         $pdo->beginTransaction();
-        $uploadedPaths = [];
         try {
             $ins = $pdo->prepare("INSERT INTO temos (kategorija_id, autorius_id, pavadinimas, zinute, viesa) VALUES (?, ?, ?, ?, ?)");
             $ins->execute([$catId, $me['id'], $title, $body, $pub]);
             $topicId = (int)$pdo->lastInsertId();
 
-            if (!empty($_FILES['files'])) {
-                $uploadedPaths = saveAttachments($pdo, $_FILES['files'], $topicId, null);
+            if (!empty($_FILES['files']) && is_array($_FILES['files']['name'])) {
+                $privateDir = dirname(__DIR__) . '/IT_Forumas_private_uploads';
+                if (!is_dir($privateDir) && !mkdir($privateDir, 0750, true)) {
+                    throw new Exception('Nepavyko sukurti saugaus failų katalogo.');
+                }
+                $count = count($_FILES['files']['name']);
+                $fIns = $pdo->prepare("INSERT INTO failai (tema_id, komentaras_id, pavadinimas, tipas, failo_kelias) VALUES (?, NULL, ?, ?, ?)");
+                for ($i = 0; $i < $count; $i++) {
+                    if ($_FILES['files']['error'][$i] === UPLOAD_ERR_OK) {
+                        $origName = basename($_FILES['files']['name'][$i]);
+                        $tmpName = $_FILES['files']['tmp_name'][$i];
+                        $size = (int)($_FILES['files']['size'][$i] ?? 0);
+                        $extension = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+                        $allowedTypes = [
+                            'jpg' => ['image/jpeg'],
+                            'jpeg' => ['image/jpeg'],
+                            'png' => ['image/png'],
+                            'gif' => ['image/gif'],
+                            'pdf' => ['application/pdf'],
+                            'txt' => ['text/plain']
+                        ];
+                        $detectedMime = (new finfo(FILEINFO_MIME_TYPE))->file($tmpName);
+                        if ($size > 5 * 1024 * 1024 || !isset($allowedTypes[$extension]) ||
+                            !in_array($detectedMime, $allowedTypes[$extension], true)) {
+                            throw new Exception('Leidžiami tik JPG, PNG, GIF, PDF ir TXT failai iki 5 MB.');
+                        }
+                        $safeName = bin2hex(random_bytes(16)) . '.' . $extension;
+                        $relPath = '../IT_Forumas_private_uploads/' . $safeName;
+                        if (move_uploaded_file($tmpName, $privateDir . '/' . $safeName)) {
+                            $fIns->execute([$topicId, $origName, $detectedMime, $relPath]);
+                        }
+                    }
+                }
             }
             $pdo->commit();
             jsonOut(['id' => $topicId]);
-        } catch (Throwable $e) {
+        } catch (Exception $e) {
             $pdo->rollBack();
-            foreach ($uploadedPaths as $path) {
-                if (is_file($path)) unlink($path);
-            }
             jsonOut(['error' => 'Klaida kuriant temą: ' . $e->getMessage()]);
         }
 
@@ -378,29 +310,15 @@ switch ($action) {
             jsonOut(['error' => 'Tema nerasta.']);
         }
 
-        $pdo->beginTransaction();
-        $uploadedPaths = [];
-        try {
-            $ins = $pdo->prepare("INSERT INTO komentarai (tema_id, autorius_id, zinute) VALUES (?, ?, ?)");
-            $ins->execute([$topicId, $me['id'], $body]);
-            $commentId = (int)$pdo->lastInsertId();
+        $ins = $pdo->prepare("INSERT INTO komentarai (tema_id, autorius_id, zinute) VALUES (?, ?, ?)");
+        $ins->execute([$topicId, $me['id'], $body]);
+        $commentId = (int)$pdo->lastInsertId();
 
-            if (!empty($_FILES['files'])) {
-                $uploadedPaths = saveAttachments($pdo, $_FILES['files'], null, $commentId);
-            }
-
-            if ((int)$topic['autorius_id'] !== $me['id']) {
-                $noteText = $me['name'] . ' parašė komentarą jūsų temoje „' . $topic['pavadinimas'] . '“';
-                $nIns = $pdo->prepare("INSERT INTO pranesimai (gavejas_id, tema_id, komentaras_id, tipas, zinute) VALUES (?, ?, ?, 'komentaras', ?)");
-                $nIns->execute([(int)$topic['autorius_id'], $topicId, $commentId, $noteText]);
-            }
-            $pdo->commit();
-        } catch (Throwable $e) {
-            $pdo->rollBack();
-            foreach ($uploadedPaths as $path) {
-                if (is_file($path)) unlink($path);
-            }
-            jsonOut(['error' => 'Klaida rašant komentarą: ' . $e->getMessage()]);
+        // Pranešimas temos autoriui
+        if ((int)$topic['autorius_id'] !== $me['id']) {
+            $noteText = $me['name'] . ' parašė komentarą jūsų temoje „' . $topic['pavadinimas'] . '“';
+            $nIns = $pdo->prepare("INSERT INTO pranesimai (gavejas_id, tema_id, komentaras_id, tipas, zinute) VALUES (?, ?, ?, 'komentaras', ?)");
+            $nIns->execute([(int)$topic['autorius_id'], $topicId, $commentId, $noteText]);
         }
         jsonOut(['ok' => 1]);
 
@@ -434,12 +352,8 @@ switch ($action) {
             $t = $stmt->fetch();
             if ($t && ((int)$t['autorius_id'] === $me['id'] || isStaff($me, (int)$t['kategorija_id']))) {
                 // Ištriname fizinius failus iš disko
-                $fStmt = $pdo->prepare(
-                    "SELECT f.failo_kelias FROM failai f
-                     LEFT JOIN komentarai k ON k.id = f.komentaras_id
-                     WHERE f.tema_id = ? OR k.tema_id = ?"
-                );
-                $fStmt->execute([$id, $id]);
+                $fStmt = $pdo->prepare("SELECT failo_kelias FROM failai WHERE tema_id = ?");
+                $fStmt->execute([$id]);
                 foreach ($fStmt->fetchAll(PDO::FETCH_COLUMN) as $path) {
                     $full = __DIR__ . '/' . $path;
                     if (is_file($full)) @unlink($full);
@@ -451,12 +365,6 @@ switch ($action) {
             $stmt->execute([$id]);
             $c = $stmt->fetch();
             if ($c && ((int)$c['autorius_id'] === $me['id'] || isStaff($me, (int)$c['kategorija_id']))) {
-                $fStmt = $pdo->prepare("SELECT failo_kelias FROM failai WHERE komentaras_id = ?");
-                $fStmt->execute([$id]);
-                foreach ($fStmt->fetchAll(PDO::FETCH_COLUMN) as $path) {
-                    $full = __DIR__ . '/' . $path;
-                    if (is_file($full)) unlink($full);
-                }
                 $pdo->prepare("DELETE FROM komentarai WHERE id = ?")->execute([$id]);
             }
         }
@@ -613,14 +521,8 @@ switch ($action) {
         requireAdmin($me);
         $id = (int)($input['id'] ?? 0);
         // Pašaliname fizinius failus iš visų šios kategorijos temų
-        $fStmt = $pdo->prepare(
-            "SELECT f.failo_kelias FROM failai f
-             LEFT JOIN temos t ON t.id = f.tema_id
-             LEFT JOIN komentarai k ON k.id = f.komentaras_id
-             LEFT JOIN temos kt ON kt.id = k.tema_id
-             WHERE t.kategorija_id = ? OR kt.kategorija_id = ?"
-        );
-        $fStmt->execute([$id, $id]);
+        $fStmt = $pdo->prepare("SELECT f.failo_kelias FROM failai f JOIN temos t ON t.id = f.tema_id WHERE t.kategorija_id = ?");
+        $fStmt->execute([$id]);
         foreach ($fStmt->fetchAll(PDO::FETCH_COLUMN) as $path) {
             $full = __DIR__ . '/' . $path;
             if (is_file($full)) @unlink($full);
