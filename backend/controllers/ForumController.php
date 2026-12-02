@@ -144,6 +144,7 @@ function handleForumAction(string $action, PDO $pdo, ?array $me, array $input): 
                 SELECT t.id, t.kategorija_id AS cat, t.autorius_id AS author, t.pavadinimas AS title,
                        t.zinute AS body, t.viesa AS pub, t.perziuros, t.data AS at,
                        n.vartotojo_vardas AS authorName, n.role AS authorRole,
+                       n.rasymo_blokas AS authorBanned,
                        COALESCE((SELECT SUM(ivertis) FROM ivertinimai WHERE tema_id = t.id), 0) AS score
                 FROM temos t
                 JOIN naudotojai n ON n.id = t.autorius_id
@@ -178,6 +179,8 @@ function handleForumAction(string $action, PDO $pdo, ?array $me, array $input): 
             $t['canEdit'] = $me && $me['id'] === $t['author'];
             $t['canDelete'] = $me && ($me['id'] === $t['author'] || isStaff($me, $catId));
             $t['canWarn'] = isStaff($me, $catId) && $me['id'] !== $t['author'] && $t['authorRole'] === 'vartotojas';
+            $t['authorBanned'] = (bool)$t['authorBanned'];
+            $t['canBan'] = isStaff($me, $catId) && $me['id'] !== $t['author'] && $t['authorRole'] === 'vartotojas';
 
             $atts = null;
             $comments = null;
@@ -192,6 +195,7 @@ function handleForumAction(string $action, PDO $pdo, ?array $me, array $input): 
                 $cmStmt = $pdo->prepare("
                     SELECT k.id, k.autorius_id AS author, k.zinute AS body, k.data AS at,
                            n.vartotojo_vardas AS authorName, n.role AS authorRole,
+                           n.rasymo_blokas AS authorBanned,
                            COALESCE((SELECT SUM(ivertis) FROM ivertinimai WHERE komentaras_id = k.id), 0) AS score,
                            COALESCE((SELECT ivertis FROM ivertinimai WHERE komentaras_id = k.id AND naudotojas_id = ?), 0) AS mine
                     FROM komentarai k
@@ -210,6 +214,8 @@ function handleForumAction(string $action, PDO $pdo, ?array $me, array $input): 
                     $c['canEdit'] = $me['id'] === $c['author'];
                     $c['canDelete'] = $me['id'] === $c['author'] || isStaff($me, $catId);
                     $c['canWarn'] = isStaff($me, $catId) && $me['id'] !== $c['author'] && $c['authorRole'] === 'vartotojas';
+                    $c['authorBanned'] = (bool)$c['authorBanned'];
+                    $c['canBan'] = isStaff($me, $catId) && $me['id'] !== $c['author'] && $c['authorRole'] === 'vartotojas';
                     $commentIds[] = $c['id'];
                     $comments[] = $c;
                 }
@@ -241,6 +247,9 @@ function handleForumAction(string $action, PDO $pdo, ?array $me, array $input): 
 
         case 'createTopic':
             requireLogin($me);
+            if ($me['isBanned']) {
+                jsonOut(['error' => 'Jums uždrausta rašyti naujas temas ir komentarus.']);
+            }
             $catId = (int)($input['cat'] ?? 0);
             $title = trim($input['title'] ?? '');
             $body = trim($input['body'] ?? '');
@@ -275,6 +284,9 @@ function handleForumAction(string $action, PDO $pdo, ?array $me, array $input): 
 
         case 'addComment':
             requireLogin($me);
+            if ($me['isBanned']) {
+                jsonOut(['error' => 'Jums uždrausta rašyti naujas temas ir komentarus.']);
+            }
             $topicId = (int)($input['topic'] ?? 0);
             $body = trim($input['body'] ?? '');
             if ($body === '') {

@@ -1,5 +1,5 @@
 function Home() {
-  const {go} = useC();
+  const {me, go} = useC();
   const cs = useData(api.categories, []);
   if (!cs) return null;
   return (
@@ -10,6 +10,9 @@ function Home() {
         <button key={c.id} className="t" onClick={() => go('cat', c.id)}>
           <h3>{c.name}</h3>
           <span className="mut">{c.desc} · temų: {c.count}</span>
+          {me?.role === 'moderatorius' && me.cats.includes(c.id) && (
+            <span className="tag moderatorius" style={{marginLeft: 8}}>Jūsų kategorija moderavimui</span>
+          )}
         </button>
       ))}
     </>
@@ -26,7 +29,7 @@ function Category({id}) {
     <>
       <div className="row sp">
         <h1>{d.cat.name}</h1>
-        {me && <button className="b" onClick={() => go('new', id)}>Kurti temą</button>}
+        {me && !me.isBanned && <button className="b" onClick={() => go('new', id)}>Kurti temą</button>}
       </div>
       <form className="row" onSubmit={e => { e.preventDefault(); setQs(q); }}>
         <input style={{flex: 1, margin: '12px 0'}} placeholder="Raktažodžiai temų pavadinimuose" value={q} onChange={e => setQ(e.target.value)} />
@@ -56,6 +59,7 @@ function Msg({kind, it, onGone}) {
         <div className="row">
           <b>{it.authorName}</b>
           <Badge r={it.authorRole} />
+          {it.authorBanned && <span className="tag">Uždrausta rašyti</span>}
           <span className="mut">{fmt(it.at)}</span>
         </div>
         <div className="rate row">
@@ -82,6 +86,13 @@ function Msg({kind, it, onGone}) {
             {kind === 't' && it.author !== me.id ? 'Ištrinti temą' : 'Ištrinti žinutę'}
           </button>
         )}
+        {it.canBan && <button className="b o s" onClick={() => ask({
+          type: 'confirm',
+          text: it.authorBanned
+            ? `Panaikinti vartotojo ${it.authorName} rašymo blokavimą?`
+            : `Uždrausti vartotojui ${it.authorName} rašyti naujas temas ir komentarus visame forume?`,
+          yes: () => api.setWritingBan(kind, it.id, it.author, !it.authorBanned)
+        })}>{it.authorBanned ? 'Atblokuoti rašymą' : 'Uždrausti rašyti'}</button>}
         {it.canWarn && <button className="b o s" onClick={() => ask({type: 'warn', kind, id: it.id, uid: it.author, name: it.authorName})}>Duoti įspėjimą</button>}
       </div>
     </div>
@@ -89,7 +100,7 @@ function Msg({kind, it, onGone}) {
 }
 
 function Topic({id}) {
-  const {go} = useC();
+  const {me, go} = useC();
   const d = useData(() => api.topic(id), [id]);
   const [c, setC] = useState('');
   const [files, setFiles] = useState([]);
@@ -119,11 +130,15 @@ function Topic({id}) {
           <Attachments items={t.atts} />
         </div>
       )}
+
       <h2 style={{margin: '20px 0 10px'}}>Komentarai</h2>
-      {comments === null ? (
-        <Empty>Komentarus mato tik prisijungę vartotojai.</Empty>
-      ) : (
-        <>
+      {comments ? (
+        me?.isBanned ? (
+          <>
+            {comments.map(x => <Msg key={x.id} kind="c" it={x} onGone={() => {}} />)}
+            <Empty>Jums uždrausta rašyti naujus komentarus ir temas.</Empty>
+          </>
+        ) : <>
           {!comments.length && <Empty>Komentarų dar nėra.</Empty>}
           {comments.map(x => <Msg key={x.id} kind="c" it={x} onGone={() => {}} />)}
           <form className="card" onSubmit={post}>
@@ -137,19 +152,30 @@ function Topic({id}) {
             <button className="b">Rašyti komentarą</button>
           </form>
         </>
+      ) : (
+        <Empty>Komentarus mato tik prisijungę vartotojai.</Empty>
       )}
     </>
   );
 }
 
 function NewTopic({cat}) {
-  const {go} = useC();
+  const {me, go} = useC();
   const [f, set] = useForm({title: '', body: '', pub: true, files: []});
   const [err, setErr] = useState('');
   const sub = e => {
     e.preventDefault();
     api.createTopic({cat, title: f.title, body: f.body, pub: f.pub, files: f.files}).then(r => r.error ? setErr(r.error) : go('topic', r.id));
   };
+  if (me?.isBanned) {
+    return (
+      <>
+        <h1>Nauja tema</h1>
+        <Empty>Jums uždrausta rašyti naujas temas ir komentarus.</Empty>
+        <button className="b o" style={{marginTop: 12}} onClick={() => go('cat', cat)}>Atgal į kategoriją</button>
+      </>
+    );
+  }
   return (
     <form className="card" onSubmit={sub}>
       <h1 style={{marginBottom: 12}}>Nauja tema</h1>

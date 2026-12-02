@@ -28,7 +28,7 @@ function getCurrentUser(PDO $pdo): ?array {
     if (empty($_SESSION['uid'])) {
         return null;
     }
-    $stmt = $pdo->prepare("SELECT id, vartotojo_vardas AS name, epastas AS email, role FROM naudotojai WHERE id = ?");
+    $stmt = $pdo->prepare("SELECT id, vartotojo_vardas AS name, epastas AS email, role, rasymo_blokas AS isBanned FROM naudotojai WHERE id = ?");
     $stmt->execute([$_SESSION['uid']]);
     $user = $stmt->fetch();
     if (!$user) {
@@ -36,6 +36,7 @@ function getCurrentUser(PDO $pdo): ?array {
         return null;
     }
     $user['id'] = (int)$user['id'];
+    $user['isBanned'] = (bool)$user['isBanned'];
     if ($user['role'] === 'moderatorius') {
         $cStmt = $pdo->prepare("SELECT kategorija_id FROM moderatoriaus_kategorijos WHERE naudotojas_id = ?");
         $cStmt->execute([$user['id']]);

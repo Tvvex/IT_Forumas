@@ -10,7 +10,7 @@ function Login({msg}) {
       <label>Slaptažodis<input type="password" value={f.pw} onChange={set('pw')} /></label>
       {err && <p className="err">{err}</p>}
       <button className="b">Prisijungti</button>
-      <p className="mut">Testinės paskyros: admin@forumas.lt, moderatorius@forumas.lt, vartotojas@forumas.lt (slaptažodis: password).</p>
+      <p className="mut">Testinės paskyros: admin@forumas.lt, moderatorius@forumas.lt, vartotojas@forumas.lt (slaptažodis: Testas123!).</p>
       <a href="#" onClick={e => { e.preventDefault(); go('register'); }}>Neturite paskyros? Prisiregistruokite</a>
     </form>
   );

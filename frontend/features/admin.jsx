@@ -61,11 +61,19 @@ function Admin() {
         <div className="card row sp" key={u.id}>
           <div>
             <b>{u.name}</b> <Badge r={u.role} />
+            {u.isBanned && <span className="tag">Uždrausta rašyti</span>}
             <div className="mut">{u.email}</div>
           </div>
           {u.role !== 'administratorius' && (
             <div className="row">
               <button className="b o s" onClick={() => ask({type: 'role', u})}>Keisti teises</button>
+              <button className="b o s" onClick={() => ask({
+                type: 'confirm',
+                text: u.isBanned
+                  ? `Panaikinti vartotojo ${u.name} rašymo blokavimą?`
+                  : `Uždrausti vartotojui ${u.name} rašyti naujas temas ir komentarus visame forume?`,
+                yes: () => api.setUserWritingBan(u.id, !u.isBanned)
+              })}>{u.isBanned ? 'Atblokuoti rašymą' : 'Uždrausti rašyti'}</button>
             </div>
           )}
         </div>
@@ -92,7 +100,14 @@ function Admin() {
 function Modal({m, close}) {
   const [txt, setTxt] = useState('');
   const [role, setRole] = useState(m.u && m.u.role);
-  const run = p => p.then(close);
+  const [err, setErr] = useState('');
+  const run = p => p.then(r => {
+    if (r?.error) {
+      setErr(r.error);
+      return;
+    }
+    close();
+  }, () => setErr('Nepavyko atlikti veiksmo. Bandykite dar kartą.'));
   return (
     <div className="back" onClick={close}>
       <div className="card" onClick={e => e.stopPropagation()} role="dialog" aria-modal="true">
@@ -100,6 +115,7 @@ function Modal({m, close}) {
           <>
             <h3>Patvirtinkite</h3>
             <p>{m.text}</p>
+            {err && <p className="err">{err}</p>}
             <div className="row">
               <button className="b d" onClick={() => run(m.yes())}>Taip</button>
               <button className="b o" onClick={close}>Ne</button>
@@ -110,6 +126,7 @@ function Modal({m, close}) {
           <>
             <h3>Įspėjimas: {m.name}</h3>
             <textarea value={txt} onChange={e => setTxt(e.target.value)} placeholder="Įspėjimo žinutė" />
+            {err && <p className="err">{err}</p>}
             <div className="row">
               <button className="b" disabled={!txt.trim()} onClick={() => run(api.warn(m.kind, m.id, m.uid, txt))}>Siųsti</button>
               <button className="b o" onClick={close}>Atšaukti</button>
@@ -123,6 +140,7 @@ function Modal({m, close}) {
               <option value="vartotojas">Vartotojas</option>
               <option value="moderatorius">Moderatorius</option>
             </select>
+            {err && <p className="err">{err}</p>}
             <div className="row">
               <button className="b" onClick={() => run(api.setRole(m.u.id, role))}>Patvirtinti</button>
               <button className="b o" onClick={close}>Atšaukti</button>

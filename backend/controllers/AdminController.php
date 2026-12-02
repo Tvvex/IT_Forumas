@@ -5,7 +5,7 @@ function handleAdminAction(string $action, PDO $pdo, ?array $me, array $input): 
 
     switch ($action) {
         case 'users':
-            $users = $pdo->query("SELECT id, vartotojo_vardas AS name, epastas AS email, role FROM naudotojai ORDER BY id ASC")->fetchAll();
+            $users = $pdo->query("SELECT id, vartotojo_vardas AS name, epastas AS email, role, rasymo_blokas AS isBanned FROM naudotojai ORDER BY id ASC")->fetchAll();
             $mcStmt = $pdo->query("SELECT naudotojas_id, kategorija_id FROM moderatoriaus_kategorijos");
             $map = [];
             foreach ($mcStmt->fetchAll() as $row) {
@@ -13,6 +13,7 @@ function handleAdminAction(string $action, PDO $pdo, ?array $me, array $input): 
             }
             foreach ($users as &$u) {
                 $u['id'] = (int)$u['id'];
+                $u['isBanned'] = (bool)$u['isBanned'];
                 if ($u['role'] === 'moderatorius') {
                     $u['cats'] = $map[$u['id']] ?? [];
                 }
@@ -30,6 +31,21 @@ function handleAdminAction(string $action, PDO $pdo, ?array $me, array $input): 
             if ($role === 'vartotojas') {
                 $pdo->prepare("DELETE FROM moderatoriaus_kategorijos WHERE naudotojas_id = ?")->execute([$uid]);
             }
+            jsonOut(['ok' => 1]);
+
+        case 'setUserWritingBan':
+            $uid = (int)($input['uid'] ?? 0);
+            $banned = $input['banned'] ?? null;
+            if ($uid === $me['id'] || !is_bool($banned)) {
+                jsonOut(['error' => 'Netinkama vartotojo blokavimo užklausa.']);
+            }
+            $stmt = $pdo->prepare("SELECT role FROM naudotojai WHERE id = ?");
+            $stmt->execute([$uid]);
+            $target = $stmt->fetch();
+            if (!$target || $target['role'] === 'administratorius') {
+                jsonOut(['error' => 'Šio vartotojo rašymo blokavimo pakeisti negalima.']);
+            }
+            $pdo->prepare("UPDATE naudotojai SET rasymo_blokas = ? WHERE id = ?")->execute([(int)$banned, $uid]);
             jsonOut(['ok' => 1]);
 
         case 'setModCats':

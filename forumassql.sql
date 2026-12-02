@@ -15,7 +15,8 @@ CREATE TABLE naudotojai (
   vartotojo_vardas  VARCHAR(50)  NOT NULL UNIQUE,
   epastas           VARCHAR(255) NOT NULL UNIQUE,
   slaptazodis_hash  VARCHAR(255) NOT NULL,
-  role              ENUM('vartotojas','moderatorius','administratorius') NOT NULL DEFAULT 'vartotojas'
+  role              ENUM('vartotojas','moderatorius','administratorius') NOT NULL DEFAULT 'vartotojas',
+  rasymo_blokas     BOOLEAN NOT NULL DEFAULT FALSE
 ) ENGINE=InnoDB;
 
 CREATE TABLE kategorijos (
@@ -126,14 +127,10 @@ DELIMITER ;
 -- PRADINIAI TESTINIAI DUOMENYS (Slaptažodis visiems: Testas123!)
 -- =========================================================================
 INSERT INTO naudotojai (id, vartotojo_vardas, epastas, slaptazodis_hash, role) VALUES
-(1, 'Jonas_Admin', 'admin@forumas.lt', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'administratorius'),
-(2, 'Rasa_Mod', 'moderatorius@forumas.lt', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'moderatorius'),
-(3, 'Tomas', 'vartotojas@forumas.lt', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'vartotojas'),
-(4, 'Eglė', 'egle@forumas.lt', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', 'vartotojas');
-
--- Pastaba: Atnaujiname hash į tikrą 'Testas123!' naudojant PHP arba paliekame:
--- Jei norite, kad hash būtų 100% 'Testas123!', sukurkite paskyrą per registraciją arba paleiskite:
--- UPDATE naudotojai SET slaptazodis_hash = '$2y$10$e0MYzXyjpJS7Pd0RVvHwHeF4c9s5/8r1m5n9Q1.v.5xJ1x1y5z5K6';
+(1, 'Jonas_Admin', 'admin@forumas.lt', '$2y$12$0gBYMhh/JYxnBmJ4ANIOV.xxKcE92O9iWe9GLeXeCVsw3p.mspDJq', 'administratorius'),
+(2, 'Rasa_Mod', 'moderatorius@forumas.lt', '$2y$12$0gBYMhh/JYxnBmJ4ANIOV.xxKcE92O9iWe9GLeXeCVsw3p.mspDJq', 'moderatorius'),
+(3, 'Tomas', 'vartotojas@forumas.lt', '$2y$12$0gBYMhh/JYxnBmJ4ANIOV.xxKcE92O9iWe9GLeXeCVsw3p.mspDJq', 'vartotojas'),
+(4, 'Eglė', 'egle@forumas.lt', '$2y$12$0gBYMhh/JYxnBmJ4ANIOV.xxKcE92O9iWe9GLeXeCVsw3p.mspDJq', 'vartotojas');
 
 INSERT INTO kategorijos (id, pavadinimas, aprasymas) VALUES
 (1, 'PHP ir SQL', 'Serverio pusė, užklausos, duomenų bazės.'),

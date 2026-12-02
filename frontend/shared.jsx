@@ -18,6 +18,7 @@ function Attachments({items}) {
 
 function Header() {
   const {me, go} = useC();
+  const cs = useData(api.categories, []);
   return (
     <header>
       <button className="logo" onClick={() => go('home')}>Programavimo forumas</button>
@@ -26,6 +27,15 @@ function Header() {
           <summary>{me.name} ▾</summary>
           <div className="pop" onClick={e => e.currentTarget.parentNode.open = false}>
             <button onClick={() => go('notes')}>Peržiūrėti pranešimus</button>
+            {me.role === 'moderatorius' && (
+              <div style={{padding: '8px', borderBottom: '1px solid var(--line)', fontSize: 14}}>
+                <b>Moderuojamos kategorijos:</b>
+                {(cs || []).filter(c => me.cats.includes(c.id)).map(c => (
+                  <button key={c.id} onClick={() => go('cat', c.id)}>{c.name}</button>
+                ))}
+                {!me.cats.length && <div className="mut" style={{marginTop: 4}}>Nėra priskirtų kategorijų</div>}
+              </div>
+            )}
             {me.role === 'administratorius' && <button onClick={() => go('admin')}>Administravimas</button>}
             <button onClick={() => api.logout().then(() => go('home'))}>Atsijungti</button>
           </div>
